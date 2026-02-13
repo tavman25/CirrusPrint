@@ -17,7 +17,7 @@ export async function printerRoutes(fastify: FastifyInstance) {
 
       const { name, model, ipAddress, location } = validation.data;
 
-      const printer = await printerRegistry.registerPrinter(name, model, ipAddress, location);
+      const printer = await printerRegistry.registerPrinter(name, model, ipAddress, location || '');
 
       return reply.status(201).send({
         success: true,

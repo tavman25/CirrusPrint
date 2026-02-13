@@ -20,7 +20,6 @@ export async function initializeKafka() {
   producer = kafka.producer({
     idempotent: true,
     maxInFlightRequests: 5,
-    compression: 1, // Gzip compression
   });
 
   consumer = kafka.consumer({

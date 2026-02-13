@@ -25,6 +25,7 @@
     "allowUnreachableCode": false,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
+    "noEmitOnError": false,
     "baseUrl": "./src",
     "paths": {
       "@/*": ["./*"]
@@ -33,3 +34,4 @@
   "include": ["src"],
   "exclude": ["dist", "node_modules", "**/*.test.ts"]
 }
+

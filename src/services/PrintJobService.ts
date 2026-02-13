@@ -234,7 +234,7 @@ export class PrintJobService {
     }
   }
 
-  private mapRowToJob(row: any): PrintJob {
+  private mapRowToJob(row: Record<string, any>): PrintJob {
     return {
       id: row.id,
       userId: row.user_id,

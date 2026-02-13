@@ -17,14 +17,15 @@ export interface Printer {
   name: string;
   model: string;
   ipAddress: string;
-  location: string;
+  location?: string;
   status: PrinterStatus;
   circuitBreakerState: CircuitBreakerState;
   successCount: number;
   failureCount: number;
-  lastHealthCheck: Date;
+  lastHealthCheck?: Date;
   createdAt: Date;
   updatedAt: Date;
+  circuitBreaker?: any;
 }
 
 // Print Job Types
@@ -49,7 +50,7 @@ export interface PrintJob {
 
 // Health Check Types
 export interface HealthCheckResult {
-  printerid: string;
+  printerId: string;
   status: PrinterStatus;
   isAlive: boolean;
   isReady: boolean;
@@ -93,3 +94,4 @@ export interface PrinterHealthCheckEvent extends KafkaEvent {
   type: 'printer.health_check';
   data: HealthCheckResult;
 }
+
