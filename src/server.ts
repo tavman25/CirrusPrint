@@ -4,6 +4,9 @@ import fastifyCors from '@fastify/cors';
 import fastifyRateLimit from '@fastify/rate-limit';
 import { config } from '@/config/index.js';
 import { logger } from '@/utils/logger.js';
+import { printerRoutes } from '@/routes/printers.js';
+import { printJobRoutes } from '@/routes/jobs.js';
+import { printerRegistry } from '@/services/PrinterRegistry.js';
 
 export async function createServer() {
   const fastify = Fastify({
@@ -25,6 +28,13 @@ export async function createServer() {
     max: 100,
     timeWindow: '15 minutes',
   });
+
+  // Initialize printer registry
+  await printerRegistry.initialize();
+
+  // Register routes
+  await printerRoutes(fastify);
+  await printJobRoutes(fastify);
 
   // Health check endpoint
   fastify.get('/health', async () => {
