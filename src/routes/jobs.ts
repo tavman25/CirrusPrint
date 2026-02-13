@@ -1,114 +1,126 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { printJobService } from '@/services/PrintJobService.js';
+import {
+  SubmitPrintJobSchema,
+  ListJobsQuerySchema,
+  SubmitPrintJobRequest,
+  ListJobsQuery,
+} from '@/schemas/index.js';
+import { NotFoundError, ValidationError } from '@/utils/errors.js';
+import { getUserFromRequest, requireAuth } from '@/middleware/auth.js';
 
 export async function printJobRoutes(fastify: FastifyInstance) {
   // Submit print job
-  fastify.post<{ Body: any }>(
+  fastify.post<{ Body: SubmitPrintJobRequest }>(
     '/api/jobs',
-    async (request: FastifyRequest, reply: FastifyReply) => {
-      try {
-        const { printerId, documentId, filename, priority, idempotencyKey } = request.body;
-
-        if (!idempotencyKey) {
-          return reply.status(400).send({
-            error: 'idempotencyKey is required',
-          });
-        }
-
-        const job = await printJobService.submitJob(
-          'user-123', // TODO: Get from JWT
-          printerId,
-          documentId,
-          filename,
-          priority || 5,
-          idempotencyKey
-        );
-
-        return reply.status(201).send({ data: job });
-      } catch (error) {
-        fastify.log.error(error);
-        return reply.status(500).send({ error: 'Failed to submit job' });
+    { preHandler: [requireAuth()] },
+    async (request: FastifyRequest<{ Body: SubmitPrintJobRequest }>, reply: FastifyReply) => {
+      const validation = SubmitPrintJobSchema.safeParse(request.body);
+      if (!validation.success) {
+        throw new ValidationError('Invalid print job submission', validation.error.errors);
       }
+
+      const user = getUserFromRequest(request);
+      const { printerId, documentId, filename, priority, idempotencyKey } = validation.data;
+
+      const job = await printJobService.submitJob(
+        user.id,
+        printerId,
+        documentId,
+        filename,
+        priority,
+        idempotencyKey
+      );
+
+      return reply.status(201).send({
+        success: true,
+        data: job,
+        timestamp: new Date().toISOString(),
+      });
     }
   );
 
   // Get job details
   fastify.get<{ Params: { jobId: string } }>(
     '/api/jobs/:jobId',
+    { preHandler: [requireAuth()] },
     async (request: FastifyRequest<{ Params: { jobId: string } }>, reply: FastifyReply) => {
-      try {
-        const { jobId } = request.params;
-        const job = await printJobService.getJob(jobId);
+      const { jobId } = request.params;
+      const job = await printJobService.getJob(jobId);
 
-        if (!job) {
-          return reply.status(404).send({ error: 'Job not found' });
-        }
-
-        return reply.send({ data: job });
-      } catch (error) {
-        fastify.log.error(error);
-        return reply.status(500).send({ error: 'Failed to get job' });
+      if (!job) {
+        throw new NotFoundError('Job', jobId);
       }
+
+      return reply.send({
+        success: true,
+        data: job,
+        timestamp: new Date().toISOString(),
+      });
     }
   );
 
   // List print jobs
-  fastify.get<{ Querystring: any }>(
+  fastify.get<{ Querystring: ListJobsQuery }>(
     '/api/jobs',
-    async (request: FastifyRequest<{ Querystring: any }>, reply: FastifyReply) => {
-      try {
-        const { userId, printerId, status, limit, offset } = request.query;
-
-        const result = await printJobService.listJobs({
-          userId,
-          printerId,
-          status,
-          limit: limit ? parseInt(limit, 10) : 20,
-          offset: offset ? parseInt(offset, 10) : 0,
-        });
-
-        return reply.send({
-          data: result.jobs,
-          total: result.total,
-          limit,
-          offset,
-        });
-      } catch (error) {
-        fastify.log.error(error);
-        return reply.status(500).send({ error: 'Failed to list jobs' });
+    { preHandler: [requireAuth()] },
+    async (request: FastifyRequest<{ Querystring: ListJobsQuery }>, reply: FastifyReply) => {
+      const validation = ListJobsQuerySchema.safeParse(request.query);
+      if (!validation.success) {
+        throw new ValidationError('Invalid query parameters', validation.error.errors);
       }
+
+      const { userId, printerId, status, limit, offset } = validation.data;
+
+      const result = await printJobService.listJobs({
+        userId,
+        printerId,
+        status,
+        limit: limit || 20,
+        offset: offset || 0,
+      });
+
+      return reply.send({
+        success: true,
+        data: result.jobs,
+        total: result.total,
+        limit: limit || 20,
+        offset: offset || 0,
+        timestamp: new Date().toISOString(),
+      });
     }
   );
 
   // Cancel print job
   fastify.post<{ Params: { jobId: string } }>(
     '/api/jobs/:jobId/cancel',
+    { preHandler: [requireAuth()] },
     async (request: FastifyRequest<{ Params: { jobId: string } }>, reply: FastifyReply) => {
-      try {
-        const { jobId } = request.params;
-        await printJobService.cancelJob(jobId);
+      const { jobId } = request.params;
+      await printJobService.cancelJob(jobId);
 
-        return reply.send({ status: 'cancelled' });
-      } catch (error) {
-        fastify.log.error(error);
-        return reply.status(500).send({ error: 'Failed to cancel job' });
-      }
+      return reply.send({
+        success: true,
+        data: { jobId, status: 'cancelled' },
+        timestamp: new Date().toISOString(),
+      });
     }
   );
 
   // Retry failed job
   fastify.post<{ Params: { jobId: string } }>(
     '/api/jobs/:jobId/retry',
+    { preHandler: [requireAuth()] },
     async (request: FastifyRequest<{ Params: { jobId: string } }>, reply: FastifyReply) => {
-      try {
-        const { jobId } = request.params;
-        await printJobService.retryJob(jobId);
+      const { jobId } = request.params;
+      await printJobService.retryJob(jobId);
 
-        return reply.send({ status: 'retrying' });
-      } catch (error) {
-        fastify.log.error(error);
-        return reply.status(500).send({ error: 'Failed to retry job' });
-      }
+      return reply.send({
+        success: true,
+        data: { jobId, status: 'retrying' },
+        timestamp: new Date().toISOString(),
+      });
     }
   );
 }
+

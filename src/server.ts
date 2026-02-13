@@ -7,6 +7,8 @@ import { logger } from '@/utils/logger.js';
 import { printerRoutes } from '@/routes/printers.js';
 import { printJobRoutes } from '@/routes/jobs.js';
 import { printerRegistry } from '@/services/PrinterRegistry.js';
+import { registerErrorHandler } from '@/middleware/errorHandler.js';
+import { registerAuth } from '@/middleware/auth.js';
 
 export async function createServer() {
   const fastify = Fastify({
@@ -29,6 +31,10 @@ export async function createServer() {
     timeWindow: '15 minutes',
   });
 
+  // Register middleware
+  await registerAuth(fastify);
+  registerErrorHandler(fastify);
+
   // Initialize printer registry
   await printerRegistry.initialize();
 
@@ -36,7 +42,7 @@ export async function createServer() {
   await printerRoutes(fastify);
   await printJobRoutes(fastify);
 
-  // Health check endpoint
+  // Health check endpoint (public)
   fastify.get('/health', async () => {
     return {
       status: 'up',
@@ -45,7 +51,7 @@ export async function createServer() {
     };
   });
 
-  // Root endpoint
+  // Root endpoint (public)
   fastify.get('/', async () => {
     return {
       name: config.app.name,
